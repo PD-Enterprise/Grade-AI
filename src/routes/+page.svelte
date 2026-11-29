@@ -30,6 +30,7 @@
 	import { grow } from './utils/growTextbox';
 	import Onboarding from './components/onboarding.svelte';
 	import ModelSelector from './components/ModelSelector.svelte';
+	import { Blobatar } from '@blobatar/svelte';
 
 	let prompt: string = $state('');
 	let mounted: boolean = $state(false);
@@ -156,18 +157,18 @@
 				class={`grid grid-cols-2 gap-4 transition-all delay-200 duration-700 ${mounted ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}
 			>
 				<div class="rounded-xl border border-border/50 bg-card/50 p-4">
-					<div class="flex gap-2">
-						<IconZap class="mb-2 h-5 w-5 text-primary" />
-						<div class="text-sm font-medium">Direct Answers</div>
+					<div class="mb-2 flex items-center gap-2">
+						<Blobatar name="Direct" size={35} />
+						<h3 class="text-sm font-medium">Direct Answers</h3>
 					</div>
-					<div class="mt-1 text-xs text-muted-foreground">Get instant responses from AI models</div>
+					<p class="mt-1 text-xs text-muted-foreground">Get instant responses from AI models</p>
 				</div>
 				<div class="rounded-xl border border-border/50 bg-card/50 p-4">
-					<div class="flex gap-2">
-						<IconSparkles class="mb-2 h-5 w-5 text-primary" />
-						<div class="text-sm font-medium">Socratic Learning</div>
+					<div class="mb-2 flex items-center gap-2">
+						<Blobatar name="Socratic" size={35} />
+						<h3 class="text-sm font-medium">Socratic Learning</h3>
 					</div>
-					<div class="mt-1 text-xs text-muted-foreground">Learn through guided questions</div>
+					<p class="mt-1 text-xs text-muted-foreground">Learn through guided questions</p>
 				</div>
 			</div>
 		</div>
