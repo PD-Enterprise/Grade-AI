@@ -344,6 +344,7 @@
 		failedMessageId = null;
 		const previousVersions = [...(message.previousVersions ?? []), message.content];
 		const retriedAt = Date.now();
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		const { [message.id]: _droppedWarnings, ...restWarnings } = messageWarnings;
 		messageWarnings = restWarnings;
 		const updatedModel =
