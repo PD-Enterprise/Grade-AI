@@ -104,6 +104,23 @@
 		});
 	}
 
+	function sanitizeForTTS(text: string): string {
+		return text
+			.replace(/```[\s\S]*?```/g, ' code block. ')
+			.replace(/`([^`]+)`/g, '$1')
+			.replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+			.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+			.replace(/(\$\$[\s\S]*?\$\$|\$[^$\n]+\$)/g, ' math. ')
+			.replace(/^#{1,6}\s+/gm, '')
+			.replace(/^\s*[-+*]\s+/gm, '')
+			.replace(/^\s*\d+\.\s+/gm, '')
+			.replace(/[*_~`>#|\\]/g, '')
+			.replace(/\n{2,}/g, '. ')
+			.replace(/\n/g, ' ')
+			.replace(/\s{2,}/g, ' ')
+			.trim();
+	}
+
 	function stop() {
 		window.speechSynthesis?.cancel();
 		status = 'idle';
@@ -119,7 +136,7 @@
 		status = 'loading';
 		currentContent = text;
 		await initSpeech();
-		utterance = new SpeechSynthesisUtterance(text);
+		utterance = new SpeechSynthesisUtterance(sanitizeForTTS(text));
 		utterance.onstart = () => {
 			status = 'playing';
 		};
