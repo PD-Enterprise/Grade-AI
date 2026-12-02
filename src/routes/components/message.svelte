@@ -14,12 +14,10 @@
 	import IconX from '~icons/ic/baseline-close';
 	import IconRotateCcw from '~icons/ic/baseline-replay';
 	import IconVolume2 from '~icons/ic/baseline-volume-up';
-	import IconPause from '~icons/ic/baseline-pause';
 	import IconSquare from '~icons/ic/baseline-stop';
-	import IconPlay from '~icons/ic/baseline-play-arrow';
 	import type { RendererComponent, Renderers } from '@humanspeak/svelte-markdown';
 
-	type SpeakStatus = 'idle' | 'loading' | 'playing' | 'paused';
+	type SpeakStatus = 'idle' | 'loading' | 'playing';
 	interface props {
 		index: number;
 		role: ChatRole;
@@ -80,29 +78,7 @@
 	});
 	let smallScreen = $state(typeof window !== 'undefined' && window.innerWidth < 770);
 	let status = $state<SpeakStatus>('idle');
-	let utterance: SpeechSynthesisUtterance | null = null;
 	let currentContent = $state('');
-	let voicesReady = $state(false);
-
-	function initSpeech(): Promise<void> {
-		if (voicesReady) return Promise.resolve();
-		if (!window.speechSynthesis) {
-			voicesReady = true;
-			return Promise.resolve();
-		}
-		return new Promise((resolve) => {
-			const voices = window.speechSynthesis.getVoices();
-			if (voices.length) {
-				voicesReady = true;
-				resolve();
-				return;
-			}
-			window.speechSynthesis.onvoiceschanged = () => {
-				voicesReady = true;
-				resolve();
-			};
-		});
-	}
 
 	function sanitizeForTTS(text: string): string {
 		return text
@@ -128,15 +104,19 @@
 	}
 	async function speak(text: string) {
 		if (!window.speechSynthesis) return;
-		if (status !== 'idle' && currentContent === text) {
+		if (status !== 'idle') {
 			stop();
 			return;
 		}
-		window.speechSynthesis.cancel();
 		status = 'loading';
 		currentContent = text;
-		await initSpeech();
-		utterance = new SpeechSynthesisUtterance(sanitizeForTTS(text));
+		const voices = window.speechSynthesis.getVoices();
+		if (!voices.length) {
+			await new Promise<void>((resolve) => {
+				window.speechSynthesis.onvoiceschanged = () => resolve();
+			});
+		}
+		const utterance = new SpeechSynthesisUtterance(sanitizeForTTS(text));
 		utterance.onstart = () => {
 			status = 'playing';
 		};
@@ -144,30 +124,12 @@
 			status = 'idle';
 			currentContent = '';
 		};
-		utterance.onerror = () => {
+		utterance.onerror = (e) => {
+			if (e.error === 'canceled' || e.error === 'interrupted') return;
 			status = 'idle';
 			currentContent = '';
 		};
-		utterance.onpause = () => {
-			status = 'paused';
-		};
-		utterance.onresume = () => {
-			status = 'playing';
-		};
 		window.speechSynthesis.speak(utterance);
-	}
-	function pause() {
-		window.speechSynthesis?.pause();
-		status = 'paused';
-	}
-	function resume() {
-		window.speechSynthesis?.resume();
-		if (window.speechSynthesis?.paused) {
-			const dummy = new SpeechSynthesisUtterance('');
-			dummy.volume = 0;
-			window.speechSynthesis.speak(dummy);
-		}
-		status = 'playing';
 	}
 	function onResize() {
 		smallScreen = window.innerWidth < 770;
@@ -272,16 +234,6 @@
 					{:else if status === 'loading'}
 						<span class="animate-pulse text-xs text-muted-foreground/60">Preparing audio…</span>
 					{:else if status === 'playing'}
-						<button class="btn rounded px-1 btn-ghost btn-xs" onclick={pause} title="Pause">
-							<IconPause class="h-3.5 w-3.5" />
-						</button>
-						<button class="btn rounded px-1 btn-ghost btn-xs" onclick={stop} title="Stop">
-							<IconSquare class="h-3.5 w-3.5" />
-						</button>
-					{:else if status === 'paused'}
-						<button class="btn rounded px-1 btn-ghost btn-xs" onclick={resume} title="Resume">
-							<IconPlay class="h-3.5 w-3.5" />
-						</button>
 						<button class="btn rounded px-1 btn-ghost btn-xs" onclick={stop} title="Stop">
 							<IconSquare class="h-3.5 w-3.5" />
 						</button>
