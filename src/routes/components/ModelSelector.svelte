@@ -46,7 +46,7 @@
 
 	{#if isOpen}
 		<div
-			class={`absolute top-full z-50 mt-2 max-h-60 min-w-48 overflow-y-auto rounded-lg border border-border bg-card shadow-xl ${align === 'right' ? 'right-0' : 'left-0'}`}
+			class={`absolute top-full z-[60] mt-2 max-h-60 min-w-48 overflow-y-auto rounded-lg border border-border bg-card shadow-xl ${align === 'right' ? 'right-0' : 'left-0'}`}
 		>
 			{#each sortedModels as model (model)}
 				<button

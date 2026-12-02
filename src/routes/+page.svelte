@@ -1,8 +1,6 @@
 <script lang="ts">
 	import IconArrowUp from '~icons/ic/baseline-arrow-upward';
 	import IconPanelLeft from '~icons/lucide/panel-left';
-	import IconZap from '~icons/ic/baseline-bolt';
-	import IconSparkles from '~icons/ic/baseline-auto-awesome';
 	import { onMount } from 'svelte';
 
 	import {

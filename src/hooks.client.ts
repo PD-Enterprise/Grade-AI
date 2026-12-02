@@ -14,9 +14,9 @@ Sentry.init({
 		// To disable sending user data and HTTP bodies, uncomment the lines below. For more info visit:
 		// https://docs.sentry.io/platforms/javascript/guides/sveltekit/configuration/options/#dataCollection
 		userInfo: false,
-		httpBodies: [],
+		httpBodies: []
 	},
-	environment: import.meta.env.MODE,
+	environment: import.meta.env.MODE
 });
 
 // If you have a custom error handler, pass it to `handleErrorWithSentry`

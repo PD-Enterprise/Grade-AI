@@ -527,7 +527,7 @@
 
 <div class="thread-container flex h-full flex-col overflow-hidden">
 	<!-- Header -->
-	<div class="absolute flex items-center rounded-br-3xl p-2 backdrop-blur-sm">
+	<div class="flex items-center gap-1 px-3 py-2">
 		{#if !sidebarStatus.value}
 			<button
 				onclick={() => (sidebarStatus.value = !sidebarStatus.value)}
@@ -537,13 +537,13 @@
 				<IconPanelLeft class="h-4 w-4" />
 			</button>
 		{/if}
-		<ModelSelector align="right" />
+		<ModelSelector align="left" />
 	</div>
 
 	<!-- Messages -->
 	<div
 		bind:this={messagesContainer}
-		class="messages h-[90vh] overflow-y-auto px-[2vw] pt-11"
+		class="messages h-[90vh] overflow-y-auto px-[2vw] pt-2"
 		onscroll={() => {
 			if (!messagesContainer) return;
 			const { scrollTop, scrollHeight, clientHeight } = messagesContainer;
