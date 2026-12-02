@@ -235,7 +235,7 @@
 				</div>
 			{:else if content === ''}
 				{#if activity.length === 0}
-					<span class="loading loading-sm loading-dots"></span>
+					<span class="animate-pulse text-sm text-muted-foreground/60">Thinking…</span>
 				{/if}
 			{:else}
 				<SvelteMarkdown
@@ -270,7 +270,7 @@
 							<IconVolume2 class="h-3.5 w-3.5" />
 						</button>
 					{:else if status === 'loading'}
-						<span class="loading loading-sm loading-dots"></span>
+						<span class="animate-pulse text-xs text-muted-foreground/60">Preparing audio…</span>
 					{:else if status === 'playing'}
 						<button class="btn rounded px-1 btn-ghost btn-xs" onclick={pause} title="Pause">
 							<IconPause class="h-3.5 w-3.5" />
