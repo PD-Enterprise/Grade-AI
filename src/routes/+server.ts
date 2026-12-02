@@ -12,13 +12,14 @@ export async function GET({}) {
 	return returnJson(200, 'Model List fetched successfully', data, null);
 }
 
-export async function POST({ request }) {
+export async function POST({ request, url }) {
 	const body = await request.json();
 	const cookie = request.headers.get('cookie') || '';
 
 	const [success, error, message, data, errDetail] = await updateUserAcademicLevel(
 		body.academicLevel,
-		cookie
+		cookie,
+		url.origin
 	);
 
 	if (error || !success) {

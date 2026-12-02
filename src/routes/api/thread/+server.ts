@@ -1,7 +1,7 @@
 import { createNewThread } from '$lib/api/threads';
 import { returnJson } from '$lib/utils/returnJson';
 
-export async function POST({ request }) {
+export async function POST({ request, url }) {
 	const body = await request.json();
 	const cookie = request.headers.get('cookie') || '';
 
@@ -9,7 +9,8 @@ export async function POST({ request }) {
 		body.id,
 		body.title,
 		body.prompt || '',
-		cookie
+		cookie,
+		url.origin
 	);
 
 	if (error || !success) {

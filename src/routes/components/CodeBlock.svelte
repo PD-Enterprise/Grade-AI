@@ -1,15 +1,13 @@
 <script lang="ts">
+	import { sanitizeHighlightedCode } from '$lib/utils/sanitizeHighlightedCode';
+
 	interface Props {
 		lang: string;
 		text: string;
 	}
 	const { lang, text }: Props = $props();
 
-	const sanitized = $derived(
-		text
-			.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-			.replace(/<[^>]+>/g, (m) => (m === '</span>' || /^<span\s+class="hljs-/.test(m) ? m : ''))
-	);
+	const sanitized = $derived(sanitizeHighlightedCode(text));
 </script>
 
 <!-- eslint-disable-next-line svelte/no-at-html-tags -->

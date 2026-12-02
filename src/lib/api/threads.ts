@@ -6,11 +6,15 @@ export async function createNewThread(
 	id: Thread['id'],
 	title: Thread['title'],
 	prompt: string = '',
-	cookie?: string
+	cookie?: string,
+	origin?: string
 ) {
 	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 	if (cookie) {
 		headers['Cookie'] = cookie;
+	}
+	if (origin) {
+		headers['Origin'] = origin;
 	}
 
 	const response = await fetch(`${config.apiUrl}/grade-ai/thread`, {
@@ -54,11 +58,15 @@ export async function getThreads(cookie?: string) {
 export async function updateThreadTitle(
 	id: Thread['id'],
 	update: { title?: Thread['title']; regenerate?: boolean; prompt?: string },
-	cookie?: string
+	cookie?: string,
+	origin?: string
 ) {
 	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 	if (cookie) {
 		headers['Cookie'] = cookie;
+	}
+	if (origin) {
+		headers['Origin'] = origin;
 	}
 
 	const response = await fetch(`${config.apiUrl}/grade-ai/thread/${id}`, {
@@ -75,10 +83,13 @@ export async function updateThreadTitle(
 	}
 }
 
-export async function deleteThread(id: Thread['id'], cookie?: string) {
+export async function deleteThread(id: Thread['id'], cookie?: string, origin?: string) {
 	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 	if (cookie) {
 		headers['Cookie'] = cookie;
+	}
+	if (origin) {
+		headers['Origin'] = origin;
 	}
 
 	const response = await fetch(`${config.apiUrl}/grade-ai/thread/${id}`, {

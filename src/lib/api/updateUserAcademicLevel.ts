@@ -1,10 +1,17 @@
 import config from '$lib/utils/apiConfig';
 import { functionReturn } from '$lib/utils/functionReturn';
 
-export async function updateUserAcademicLevel(academicLevel: number, cookie?: string) {
+export async function updateUserAcademicLevel(
+	academicLevel: number,
+	cookie?: string,
+	origin?: string
+) {
 	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 	if (cookie) {
 		headers['Cookie'] = cookie;
+	}
+	if (origin) {
+		headers['Origin'] = origin;
 	}
 
 	const response = await fetch(`${config.apiUrl}/users/academic-level`, {
