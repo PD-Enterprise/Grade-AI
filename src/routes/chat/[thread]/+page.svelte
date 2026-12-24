@@ -243,6 +243,10 @@
 				controller.signal,
 				{
 					onDelta: (delta) => {
+						// Deltas are coalesced per animation frame in the helper; a
+						// flush landing after this stream was reset by navigation
+						// must not write into the new page state.
+						if (streamingMessageId !== aiMsg.id) return;
 						streamingContent += delta;
 					},
 					onActivity: pushActivity,
