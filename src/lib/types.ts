@@ -14,7 +14,7 @@ export interface ChatMessage {
 	timestamp: number;
 }
 
-export type ThreadStatus = 'idle' | 'loading' | 'success' | 'error';
+export type ThreadStatus = 'idle' | 'loading' | 'success' | 'error' | 'stopped';
 
 export interface Thread {
 	id: string;

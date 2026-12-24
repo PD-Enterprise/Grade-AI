@@ -3,6 +3,7 @@
 	import IconSparkles from '~icons/ic/baseline-auto-awesome';
 	import IconArrowUp from '~icons/ic/baseline-arrow-upward';
 	import IconArrowDown from '~icons/ic/baseline-arrow-downward';
+	import IconStop from '~icons/ic/baseline-stop';
 	import { page } from '$app/state';
 	import {
 		threads,
@@ -46,6 +47,11 @@
 	let streamWarnings = $state<string[]>([]);
 	// Warnings (cut-off / context notices) kept per assistant message id
 	let messageWarnings = $state<Record<string, string[]>>({});
+	// Active stream abort handle, held outside $state so the controller is
+	// never proxied. `stoppedByUser` is set before aborting so the catch can
+	// tell a user stop apart from the timeout abort (same AbortError name).
+	let activeAbortController: AbortController | null = null;
+	let stoppedByUser = false;
 	// Error feedback
 	let failedMessageId = $state<string | null>(null);
 	// Auto-send
@@ -71,6 +77,29 @@
 	function pushActivity(text: string) {
 		if (streamActivities[streamActivities.length - 1] === text) return;
 		streamActivities = [...streamActivities, text].slice(-8);
+	}
+
+	function stopGeneration() {
+		if (!activeAbortController) return;
+		stoppedByUser = true;
+		activeAbortController.abort(new DOMException('Stopped by user', 'AbortError'));
+	}
+
+	// Commit whatever streamed so far as the settled message. Shared by the
+	// `done` path and the user-stop path; only the terminal status differs.
+	function finalizeStreamedMessage(aiMsg: ChatMessage, status: 'success' | 'stopped') {
+		const content = streamingContent || '';
+		const latestWarning =
+			streamWarnings.length > 0 ? streamWarnings[streamWarnings.length - 1] : undefined;
+		updateMessage(aiMsg.id, { content, warning: latestWarning });
+		messages = messages.map((m) =>
+			m.id === aiMsg.id ? { ...m, content, warning: latestWarning } : m
+		);
+		messageWarnings = { ...messageWarnings, [aiMsg.id]: [...streamWarnings] };
+		streamingContent = null;
+		streamingMessageId = null;
+		streamActivities = [];
+		threads.values = threads.values.map((t) => (t.id === slug ? { ...t, status } : t));
 	}
 
 	function failStuckMessage(messageId: string) {
@@ -162,6 +191,8 @@
 	async function autoResend(thread: Thread) {
 		if (messages.length === 0) return;
 		const lastMsg = messages[messages.length - 1];
+		// A stopped empty message is terminal; never restart it on remount.
+		if (thread.status === 'stopped') return;
 		if (lastMsg.role !== 'assistant' || lastMsg.content !== '' || thread.status !== 'idle') return;
 		const userMsg = messages[messages.length - 2];
 		if (!userMsg || userMsg.role !== 'user' || userMsg.content === '') return;
@@ -188,6 +219,8 @@
 		let receivedDone = false;
 		setThreadStatus(thread, 'loading');
 		const controller = new AbortController();
+		activeAbortController = controller;
+		stoppedByUser = false;
 		const timeoutId = setTimeout(() => {
 			controller.abort(new DOMException('Response timed out', 'AbortError'));
 		}, RESPONSE_TIMEOUT_MS);
@@ -257,24 +290,7 @@
 
 						if (json.type === 'done') {
 							receivedDone = true;
-							const latestWarning =
-								streamWarnings.length > 0 ? streamWarnings[streamWarnings.length - 1] : undefined;
-							updateMessage(aiMsg.id, {
-								content: streamingContent || '',
-								warning: latestWarning
-							});
-							messages = messages.map((m) =>
-								m.id === aiMsg.id
-									? { ...m, content: streamingContent || '', warning: latestWarning }
-									: m
-							);
-							messageWarnings = { ...messageWarnings, [aiMsg.id]: [...streamWarnings] };
-							streamingContent = null;
-							streamingMessageId = null;
-							threads.values = threads.values.map((t) => {
-								if (t.id !== slug) return t;
-								return { ...t, status: 'success' as const };
-							});
+							finalizeStreamedMessage(aiMsg, 'success');
 						}
 
 						if (json.type === 'warning' && json.message) {
@@ -292,20 +308,31 @@
 				}
 			}
 		} catch (error) {
-			console.error('Streaming Error:', error);
-			failedMessageId = aiMsg.id;
-			streamingContent = null;
-			streamingMessageId = null;
-			setThreadStatus(thread, 'error');
+			if (stoppedByUser && !receivedDone) {
+				finalizeStreamedMessage(aiMsg, 'stopped');
+			} else if (!receivedDone) {
+				console.error('Streaming Error:', error);
+				failedMessageId = aiMsg.id;
+				streamingContent = null;
+				streamingMessageId = null;
+				setThreadStatus(thread, 'error');
+			}
 		} finally {
 			clearTimeout(timeoutId);
+			if (activeAbortController === controller) activeAbortController = null;
 		}
 
-		if (!receivedDone) {
-			failedMessageId = aiMsg.id;
-			streamingContent = null;
-			streamingMessageId = null;
-			setThreadStatus(thread, 'error');
+		// The reader can also end cleanly after an abort instead of throwing;
+		// settle the message here if no path above already did.
+		if (!receivedDone && streamingMessageId === aiMsg.id) {
+			if (stoppedByUser) {
+				finalizeStreamedMessage(aiMsg, 'stopped');
+			} else {
+				failedMessageId = aiMsg.id;
+				streamingContent = null;
+				streamingMessageId = null;
+				setThreadStatus(thread, 'error');
+			}
 		}
 
 		const saved = threads.values.find((t) => t.id === slug);
@@ -313,7 +340,7 @@
 	}
 
 	async function sendMessage() {
-		if (!inputValue.trim() || !thread) return;
+		if (!inputValue.trim() || !thread || streamingContent !== null) return;
 
 		const promptToSend = inputValue;
 		const model = getCurrentModel();
@@ -398,6 +425,11 @@
 		const lastMsg = messages[messages.length - 1];
 
 		if (lastMsg.role === 'assistant' && lastMsg.content === '') {
+			// A stopped empty message is terminal, however old it is.
+			if (thread.status === 'stopped') {
+				autoSent = true;
+				return;
+			}
 			if (isResponseTimedOut(lastMsg.timestamp)) {
 				failStuckMessage(lastMsg.id);
 				autoSent = true;
@@ -465,7 +497,9 @@
 
 			const lastLoaded = messages[messages.length - 1];
 			if (lastLoaded?.role === 'assistant' && lastLoaded.content === '') {
-				if (currentThread?.status === 'error') {
+				if (currentThread?.status === 'stopped') {
+					autoSent = true;
+				} else if (currentThread?.status === 'error') {
 					failedMessageId = lastLoaded.id;
 					autoSent = true;
 				} else if (
@@ -507,6 +541,7 @@
 		const last = messages[messages.length - 1];
 		if (!last || last.role !== 'assistant' || last.content !== '') return;
 		if (streamingContent !== null || streamingMessageId !== null) return;
+		if (thread?.status === 'stopped') return;
 		if (failedMessageId === last.id) return;
 		const remaining = RESPONSE_TIMEOUT_MS - (Date.now() - last.timestamp);
 		if (remaining <= 0) {
@@ -517,6 +552,7 @@
 			const current = messages[messages.length - 1];
 			if (!current || current.id !== last.id || current.content !== '') return;
 			if (streamingContent !== null || streamingMessageId !== null) return;
+			if (thread?.status === 'stopped') return;
 			failStuckMessage(last.id);
 		}, remaining);
 		return () => clearTimeout(id);
@@ -578,6 +614,7 @@
 							content={message.content}
 							model={message.model}
 							busy={streamingContent !== null && isLastAssistant(message)}
+							stopped={thread?.status === 'stopped' && message.id === lastMessage?.id}
 							error={message.id === failedMessageId}
 							warning={messageWarnings[message.id] ?? message.warning}
 							onRetry={message.id === failedMessageId
@@ -676,14 +713,24 @@
 								>
 							</div>
 						{/if}
-						<button
-							onclick={sendMessage}
-							disabled={!inputValue.trim() || streamingContent !== null}
-							class="text-primary-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary transition-all hover:bg-primary/90 active:scale-95 disabled:cursor-not-allowed disabled:bg-primary/20 disabled:opacity-50"
-							aria-label="Send message"
-						>
-							<IconArrowUp class="h-4 w-4" />
-						</button>
+						{#if streamingContent !== null}
+							<button
+								onclick={stopGeneration}
+								class="text-primary-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary transition-all hover:bg-primary/90 active:scale-95"
+								aria-label="Stop generating"
+							>
+								<IconStop class="h-4 w-4" />
+							</button>
+						{:else}
+							<button
+								onclick={sendMessage}
+								disabled={!inputValue.trim()}
+								class="text-primary-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary transition-all hover:bg-primary/90 active:scale-95 disabled:cursor-not-allowed disabled:bg-primary/20 disabled:opacity-50"
+								aria-label="Send message"
+							>
+								<IconArrowUp class="h-4 w-4" />
+							</button>
+						{/if}
 					</div>
 				</div>
 			</div>

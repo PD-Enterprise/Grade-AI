@@ -16,6 +16,7 @@
 		provider?: ChatProvider;
 		busy?: boolean;
 		streaming?: boolean;
+		stopped?: boolean;
 		onResend?: () => void;
 		activity?: string[];
 		error?: boolean;
@@ -31,6 +32,7 @@
 		provider = undefined,
 		busy = false,
 		streaming = false,
+		stopped = false,
 		onResend,
 		activity = [],
 		error = false,
@@ -158,7 +160,9 @@
 					{/if}
 				</div>
 			{:else if content === ''}
-				{#if activity.length === 0}
+				{#if stopped}
+					<span class="text-sm text-muted-foreground/60">Generation stopped</span>
+				{:else if activity.length === 0}
 					<span class="animate-pulse text-sm text-muted-foreground/60">Thinking…</span>
 				{/if}
 			{:else}
