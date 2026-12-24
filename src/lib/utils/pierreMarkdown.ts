@@ -61,6 +61,18 @@ async function loadLanguage(lang: string) {
 	}
 }
 
+// Eagerly create the shared highlighter with the common languages so that
+// fences using those languages are highlighted on the first render.
+void getSharedHighlighter({
+	themes: [THEME],
+	langs: PRELOAD_LANGS as SupportedLanguages[],
+	preferredHighlighter: 'shiki-js'
+})
+	.then(() => {
+		notifyReady();
+	})
+	.catch(() => {});
+
 /**
  * Words code plugin backed by the `@pierre/diffs` shared highlighter.
  * Returns escaped HTML for the inside of `<code>`, or null for plain text
