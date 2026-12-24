@@ -12,7 +12,7 @@
 		sidebarStatus,
 		pageLoading
 	} from '$lib/stores/store.svelte';
-	import type { ChatMessage, Thread } from '$lib/types';
+	import type { ChatMessage, ModelList, Thread } from '$lib/types';
 	import {
 		createUserMessage,
 		createAssistantMessage,
@@ -30,6 +30,7 @@
 	import Message from '../../components/message.svelte';
 	import ModelSelector from '../../components/ModelSelector.svelte';
 	import { scrollToBottom } from '$lib/utils/scrollToBottom';
+	import { streamChat, type StreamChatOutcome } from '$lib/chat/streamChat';
 
 	let slug = $derived(page.params.thread);
 	let autoSent = $state(false);
@@ -207,7 +208,7 @@
 	async function streamResponse(
 		userMsg: ChatMessage,
 		aiMsg: ChatMessage,
-		model: { providerName: string; modelString: string }
+		model: Pick<ModelList, 'providerName' | 'modelString'>
 	) {
 		if (!thread) return;
 
@@ -224,89 +225,39 @@
 		const timeoutId = setTimeout(() => {
 			controller.abort(new DOMException('Response timed out', 'AbortError'));
 		}, RESPONSE_TIMEOUT_MS);
+		let outcome: StreamChatOutcome | null = null;
 		try {
-			const response = await fetch(`/chat/${slug}`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				signal: controller.signal,
-				body: JSON.stringify({
-					prompt: userMsg.content,
-					provider: model.providerName,
-					model: model.modelString,
-					mode: thread.mode,
-					conversationId: thread.id,
-					messageClientId: userMsg.id,
-					assistantClientId: aiMsg.id
-				})
-			});
-
-			if (!response.body) {
-				clearTimeout(timeoutId);
-				failedMessageId = aiMsg.id;
-				streamingContent = null;
-				streamingMessageId = null;
-				setThreadStatus(thread, 'error');
-				saveThread(thread);
-				return;
-			}
-
-			const reader = response.body.getReader();
-			const decoder = new TextDecoder();
-			let buffer = '';
-
-			while (true) {
-				const { done, value } = await reader.read();
-				if (done) break;
-
-				buffer += decoder.decode(value, { stream: true });
-
-				const lines = buffer.split('\n');
-				buffer = lines.pop() || '';
-
-				for (const line of lines) {
-					if (!line.trim()) continue;
-
-					try {
-						const json = JSON.parse(line);
-
-						if (json.type == 'delta' && json.delta) {
-							streamingContent += json.delta;
-						}
-
-						if (json.type === 'thinking') {
-							pushActivity('Thinking...');
-						}
-
-						if (json.type === 'tool' && json.tool) {
-							const name = json.tool.name || 'tool';
-							if (json.tool.status === 'completed') {
-								pushActivity(`Done using tool: ${name}`);
-							} else if (json.tool.status === 'failed') {
-								pushActivity(`Tool failed: ${name}`);
-							} else {
-								pushActivity(`Using tool: ${name}...`);
-							}
-						}
-
-						if (json.type === 'done') {
-							receivedDone = true;
-							finalizeStreamedMessage(aiMsg, 'success');
-						}
-
-						if (json.type === 'warning' && json.message) {
-							if (!streamWarnings.includes(json.message)) {
-								streamWarnings = [...streamWarnings, json.message];
-							}
-						}
-
-						if (json.type === 'error') {
-							pushActivity('Something went wrong while answering.');
-						}
-					} catch (err) {
-						console.error('JSON parse error:', err, line);
+			outcome = await streamChat(
+				{
+					slug: slug ?? thread.id,
+					body: {
+						prompt: userMsg.content,
+						provider: model.providerName,
+						model: model.modelString,
+						mode: thread.mode,
+						conversationId: thread.id,
+						messageClientId: userMsg.id,
+						assistantClientId: aiMsg.id
 					}
+				},
+				controller.signal,
+				{
+					onDelta: (delta) => {
+						streamingContent += delta;
+					},
+					onActivity: pushActivity,
+					onWarning: (message) => {
+						if (!streamWarnings.includes(message)) {
+							streamWarnings = [...streamWarnings, message];
+						}
+					},
+					onDone: () => {
+						receivedDone = true;
+						finalizeStreamedMessage(aiMsg, 'success');
+					},
+					onError: () => pushActivity('Something went wrong while answering.')
 				}
-			}
+			);
 		} catch (error) {
 			if (stoppedByUser && !receivedDone) {
 				finalizeStreamedMessage(aiMsg, 'stopped');
@@ -320,6 +271,15 @@
 		} finally {
 			clearTimeout(timeoutId);
 			if (activeAbortController === controller) activeAbortController = null;
+		}
+
+		if (outcome?.kind === 'missing-body') {
+			failedMessageId = aiMsg.id;
+			streamingContent = null;
+			streamingMessageId = null;
+			setThreadStatus(thread, 'error');
+			saveThread(thread);
+			return;
 		}
 
 		// The reader can also end cleanly after an abort instead of throwing;
