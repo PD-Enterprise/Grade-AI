@@ -25,7 +25,7 @@
 	async function getModelListFromApi() {
 		try {
 			modelsLoading.value = true;
-			const response = await fetch('/', {
+			const response = await fetch('/api/models', {
 				method: 'GET',
 				headers: { 'Content-Type': 'application/json' }
 			});
