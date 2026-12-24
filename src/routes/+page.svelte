@@ -18,7 +18,11 @@
 		createUserMessage,
 		createAssistantMessage,
 		addMessage,
-		saveThread
+		saveThread,
+		loadDraft,
+		saveDraft,
+		clearDraft,
+		NEW_THREAD_DRAFT_ID
 	} from '$lib/threads';
 	import { generateTitle } from '$lib/utils/generateTempTitle';
 	import { goto } from '$app/navigation';
@@ -29,7 +33,17 @@
 	import { Blobatar } from '@blobatar/svelte';
 
 	let prompt: string = $state('');
+	// Plain (non-reactive) guard: the persist effect must not save the initial
+	// empty `prompt` over the stored home draft before `onMount` loads it.
+	let draftLoaded = false;
 	let mounted: boolean = $state(false);
+
+	// Persist the home composer draft under the reserved new-thread id.
+	// Saving '' removes the key.
+	$effect(() => {
+		if (!draftLoaded) return;
+		saveDraft(NEW_THREAD_DRAFT_ID, prompt);
+	});
 
 	async function sendMessage() {
 		if (!prompt.trim()) return;
@@ -50,10 +64,17 @@
 		threads.values.unshift(thread);
 		saveThread(thread);
 
+		// The prompt now belongs to the created thread (under its own id);
+		// the home draft does not carry over to it or back to the home box.
+		clearDraft(NEW_THREAD_DRAFT_ID);
+		prompt = '';
+
 		goto(resolve(`/chat/${threadId}`));
 	}
 
 	onMount(async () => {
+		prompt = loadDraft(NEW_THREAD_DRAFT_ID);
+		draftLoaded = true;
 		mounted = true;
 		pageLoading.value = false;
 	});

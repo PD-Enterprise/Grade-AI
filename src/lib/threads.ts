@@ -3,6 +3,13 @@ import type { ChatMessage, ChatProvider, Thread, ThreadStatus } from '$lib/types
 const STORAGE_PREFIX = 'thread:';
 const MESSAGE_STORAGE_PREFIX = 'message:';
 const MESSAGE_INDEX_PREFIX = 'message-index:';
+const DRAFT_STORAGE_PREFIX = 'draft:';
+
+/**
+ * Reserved id for the home page's new-thread composer draft. Thread ids are
+ * `crypto.randomUUID()` values, so this cannot collide with a real thread.
+ */
+export const NEW_THREAD_DRAFT_ID = '__new__';
 
 /** How long an empty assistant message may stay in `loading` before it is treated as failed. */
 export const RESPONSE_TIMEOUT_MS = 120_000;
@@ -21,6 +28,28 @@ function messageStorageKey(id: string): string {
 
 function messageIndexKey(threadId: string): string {
 	return `${MESSAGE_INDEX_PREFIX}${JSON.stringify(threadId)}`;
+}
+
+function draftStorageKey(threadId: string): string {
+	return `${DRAFT_STORAGE_PREFIX}${JSON.stringify(threadId)}`;
+}
+
+/** Load a thread's unsent composer draft, or '' when there is none. */
+export function loadDraft(threadId: string): string {
+	return localStorage.getItem(draftStorageKey(threadId)) ?? '';
+}
+
+/** Persist a draft. Saving an empty string removes the draft key. */
+export function saveDraft(threadId: string, value: string): void {
+	if (value === '') {
+		localStorage.removeItem(draftStorageKey(threadId));
+		return;
+	}
+	localStorage.setItem(draftStorageKey(threadId), value);
+}
+
+export function clearDraft(threadId: string): void {
+	localStorage.removeItem(draftStorageKey(threadId));
 }
 
 function getMessageIndex(threadId: string): string[] {
@@ -180,6 +209,7 @@ export function clearAllData(): void {
 			key.startsWith(STORAGE_PREFIX) ||
 			key.startsWith(MESSAGE_STORAGE_PREFIX) ||
 			key.startsWith(MESSAGE_INDEX_PREFIX) ||
+			key.startsWith(DRAFT_STORAGE_PREFIX) ||
 			key === 'CurrentModel' ||
 			key === 'defaultMode'
 		) {
@@ -195,6 +225,7 @@ export function deleteThread(threadId: string): void {
 	}
 	localStorage.removeItem(messageIndexKey(threadId));
 	localStorage.removeItem(storageKey(threadId));
+	localStorage.removeItem(draftStorageKey(threadId));
 }
 
 export function saveThread(thread: Thread): void {

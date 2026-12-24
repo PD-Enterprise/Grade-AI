@@ -20,7 +20,10 @@
 		saveThread,
 		loadThreadMessages,
 		isResponseTimedOut,
-		RESPONSE_TIMEOUT_MS
+		RESPONSE_TIMEOUT_MS,
+		loadDraft,
+		saveDraft,
+		clearDraft
 	} from '$lib/threads';
 	import { onMount, untrack } from 'svelte';
 	import ChatComposer from '../../components/ChatComposer.svelte';
@@ -36,6 +39,11 @@
 	let sortedMessages = $derived([...messages].sort((a, b) => a.timestamp - b.timestamp));
 	let lastMessage = $derived(sortedMessages[sortedMessages.length - 1]);
 	let inputValue = $state('');
+	// Slug that `inputValue` currently belongs to. Plain (non-reactive) on
+	// purpose: the draft-persist effect reads it as a guard so it never saves
+	// a stale value under a newly navigated-to slug, and never overwrites a
+	// stored draft before the slug effect has loaded it on mount.
+	let draftSlug: string | null = null;
 	let messagesContainer: HTMLDivElement | undefined = $state();
 
 	// Streaming
@@ -327,6 +335,7 @@
 		addMessage(userMsg);
 		addMessage(aiMsg);
 		messages = [...messages, userMsg, aiMsg];
+		clearDraft(thread.id);
 		inputValue = '';
 		failedMessageId = null;
 
@@ -453,7 +462,8 @@
 			streamingMessageId = null;
 			failedMessageId = null;
 			autoSent = false;
-			inputValue = '';
+			inputValue = loadDraft(currentSlug);
+			draftSlug = currentSlug;
 			isUserScrolledUp = false;
 
 			const currentThread = threads.values.find((t) => t.id === currentSlug);
@@ -497,6 +507,16 @@
 		return () => {
 			signal.cancelled = true;
 		};
+	});
+
+	// Persist the composer draft for the slug it belongs to. The draftSlug
+	// guard skips saves while `slug` and `inputValue` are out of sync (first
+	// mount, or the flush between navigation and the slug effect loading the
+	// new thread's draft), so a switch never writes one thread's text into
+	// another thread's draft. Saving '' (e.g. after send) removes the key.
+	$effect(() => {
+		if (!slug || draftSlug !== slug) return;
+		saveDraft(slug, inputValue);
 	});
 
 	$effect(() => {
