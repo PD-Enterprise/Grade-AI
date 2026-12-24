@@ -3,7 +3,12 @@
 </script>
 
 <script lang="ts">
-	import { createDomRenderer, createHtmlRenderer, type HtmlOptions } from '@pierre/words/html';
+	import {
+		createDomRenderer,
+		createHtmlRenderer,
+		defaultUrlTransform,
+		type HtmlOptions
+	} from '@pierre/words/html';
 	import '@pierre/words/styles.css';
 	import { diffsCodePlugin, onHighlighterReady } from '$lib/utils/pierreMarkdown';
 	import IconX from '~icons/ic/baseline-close';
@@ -21,11 +26,16 @@
 	let renderer: ReturnType<typeof createDomRenderer> | undefined;
 
 	// Keep the /api/image proxy for external images, as the old image renderer did.
+	// hrefs go through the same allowlist as the renderer's built-in one, so
+	// javascript:, data: and vbscript: URLs never survive as link targets.
 	function urlTransform(url: string, key: 'href' | 'src'): string | null | undefined {
-		if (key !== 'src') return url;
-		if (url.startsWith('https://')) return `/api/image?url=${encodeURIComponent(url)}`;
-		if (url.startsWith('/') || url.startsWith('./') || url.startsWith('../')) return url;
-		return null;
+		if (key === 'src') {
+			if (url.startsWith('https://')) return `/api/image?url=${encodeURIComponent(url)}`;
+			if (url.startsWith('/') || url.startsWith('./') || url.startsWith('../')) return url;
+			return null;
+		}
+		const safe = defaultUrlTransform(url);
+		return safe ?? undefined;
 	}
 
 	const options: HtmlOptions = {

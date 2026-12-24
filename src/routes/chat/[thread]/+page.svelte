@@ -62,6 +62,12 @@
 		return modelList.values.find((m) => m.modelName === currentModel.value);
 	}
 
+	// The resend action is only offered on the last message, and only when it
+	// is an assistant message.
+	function isLastAssistant(message: ChatMessage): boolean {
+		return message.role === 'assistant' && message.id === lastMessage?.id;
+	}
+
 	function pushActivity(text: string) {
 		if (streamActivities[streamActivities.length - 1] === text) return;
 		streamActivities = [...streamActivities, text].slice(-8);
@@ -571,7 +577,7 @@
 							role={message.role}
 							content={message.content}
 							model={message.model}
-							busy={streamingContent !== null}
+							busy={streamingContent !== null && isLastAssistant(message)}
 							error={message.id === failedMessageId}
 							warning={messageWarnings[message.id] ?? message.warning}
 							onRetry={message.id === failedMessageId
@@ -582,9 +588,7 @@
 										failedMessageId = null;
 									}
 								: undefined}
-							onResend={message.role === 'assistant' && message.id === lastMessage?.id
-								? () => resendMessage(message)
-								: undefined}
+							onResend={isLastAssistant(message) ? () => resendMessage(message) : undefined}
 						/>
 					{/each}
 					{#if streamingContent !== null}
