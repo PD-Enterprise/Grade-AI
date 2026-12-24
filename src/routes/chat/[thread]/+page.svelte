@@ -2,6 +2,7 @@
 	import IconPanelLeft from '~icons/lucide/panel-left';
 	import IconSparkles from '~icons/ic/baseline-auto-awesome';
 	import IconArrowUp from '~icons/ic/baseline-arrow-upward';
+	import IconArrowDown from '~icons/ic/baseline-arrow-downward';
 	import { page } from '$app/state';
 	import {
 		threads,
@@ -51,6 +52,11 @@
 	let pendingAutoSend = $state(false);
 	// Scroll detection
 	let isUserScrolledUp = $state(false);
+	let showJumpToBottom = $derived(isUserScrolledUp && messages.length > 0);
+
+	function jumpToBottom() {
+		scrollToBottom(messages, messagesContainer);
+	}
 
 	function getCurrentModel() {
 		return modelList.values.find((m) => m.modelName === currentModel.value);
@@ -439,6 +445,7 @@
 			failedMessageId = null;
 			autoSent = false;
 			inputValue = '';
+			isUserScrolledUp = false;
 
 			const currentThread = threads.values.find((t) => t.id === currentSlug);
 
@@ -541,58 +548,74 @@
 	</div>
 
 	<!-- Messages -->
-	<div
-		bind:this={messagesContainer}
-		class="messages h-[90vh] overflow-y-auto px-[2vw] pt-2"
-		onscroll={() => {
-			if (!messagesContainer) return;
-			const { scrollTop, scrollHeight, clientHeight } = messagesContainer;
-			isUserScrolledUp = scrollTop + clientHeight < scrollHeight - 50;
-		}}
-	>
-		<div class="mx-auto max-w-4xl space-y-8">
-			{#if messages.length === 0 && streamingContent === null}
-				<div class="flex h-full flex-col items-center justify-center text-center">
-					<IconSparkles class="mb-4 h-12 w-12 text-muted-foreground/20" />
-					<p class="text-muted-foreground/50">Start the conversation...</p>
-				</div>
-			{:else}
-				{#each sortedMessages.filter((m) => m.id !== streamingMessageId) as message, index (message.id)}
-					<Message
-						{index}
-						role={message.role}
-						content={message.content}
-						model={message.model}
-						busy={streamingContent !== null}
-						error={message.id === failedMessageId}
-						warning={messageWarnings[message.id] ?? message.warning}
-						onRetry={message.id === failedMessageId
-							? () => resendMessage(message, { useCurrentModel: true })
-							: undefined}
-						onDismiss={message.id === failedMessageId
-							? () => {
-									failedMessageId = null;
-								}
-							: undefined}
-						onResend={message.role === 'assistant' && message.id === lastMessage?.id
-							? () => resendMessage(message)
-							: undefined}
-					/>
-				{/each}
-				{#if streamingContent !== null}
-					<div class="animate-enter" style="animation-delay: 0ms">
-						<Message
-							index={sortedMessages.length}
-							role="assistant"
-							content={streamingContent}
-							streaming
-							activity={streamActivities}
-							warning={streamWarnings}
-						/>
+	<div class="relative min-h-0 flex-1">
+		<div
+			bind:this={messagesContainer}
+			class="messages h-full overflow-y-auto px-[2vw] pt-2"
+			onscroll={() => {
+				if (!messagesContainer) return;
+				const { scrollTop, scrollHeight, clientHeight } = messagesContainer;
+				isUserScrolledUp = scrollTop + clientHeight < scrollHeight - 50;
+			}}
+		>
+			<div class="mx-auto max-w-4xl space-y-8">
+				{#if messages.length === 0 && streamingContent === null}
+					<div class="flex h-full flex-col items-center justify-center text-center">
+						<IconSparkles class="mb-4 h-12 w-12 text-muted-foreground/20" />
+						<p class="text-muted-foreground/50">Start the conversation...</p>
 					</div>
+				{:else}
+					{#each sortedMessages.filter((m) => m.id !== streamingMessageId) as message, index (message.id)}
+						<Message
+							{index}
+							role={message.role}
+							content={message.content}
+							model={message.model}
+							busy={streamingContent !== null}
+							error={message.id === failedMessageId}
+							warning={messageWarnings[message.id] ?? message.warning}
+							onRetry={message.id === failedMessageId
+								? () => resendMessage(message, { useCurrentModel: true })
+								: undefined}
+							onDismiss={message.id === failedMessageId
+								? () => {
+										failedMessageId = null;
+									}
+								: undefined}
+							onResend={message.role === 'assistant' && message.id === lastMessage?.id
+								? () => resendMessage(message)
+								: undefined}
+						/>
+					{/each}
+					{#if streamingContent !== null}
+						<div class="animate-enter" style="animation-delay: 0ms">
+							<Message
+								index={sortedMessages.length}
+								role="assistant"
+								content={streamingContent}
+								streaming
+								activity={streamActivities}
+								warning={streamWarnings}
+							/>
+						</div>
+					{/if}
 				{/if}
-			{/if}
+			</div>
 		</div>
+
+		{#if showJumpToBottom}
+			<div class="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center">
+				<button
+					type="button"
+					onclick={jumpToBottom}
+					aria-label="Jump to bottom"
+					class="animate-enter pointer-events-auto flex h-9 items-center gap-1.5 rounded-full border border-border bg-card/80 px-3.5 text-sm font-medium text-foreground shadow-lg shadow-black/20 backdrop-blur-md transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+				>
+					<IconArrowDown class="h-4 w-4" />
+					Jump to bottom
+				</button>
+			</div>
+		{/if}
 	</div>
 
 	<!-- Input -->
