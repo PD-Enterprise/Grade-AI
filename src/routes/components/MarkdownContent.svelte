@@ -16,11 +16,9 @@
 
 	const idPrefix = `message-${++instanceCount}-`;
 	let root = $state<HTMLDivElement | undefined>(undefined);
-	let refreshKey = $state(0);
 	let lightbox = $state<{ src: string; alt: string } | null>(null);
 	let formatter: ReturnType<typeof createHtmlRenderer> | undefined;
 	let renderer: ReturnType<typeof createDomRenderer> | undefined;
-	let connected = false;
 
 	// Keep the /api/image proxy for external images, as the old image renderer did.
 	function urlTransform(url: string, key: 'href' | 'src'): string | null | undefined {
@@ -37,27 +35,30 @@
 		urlTransform
 	};
 
-	// Words' HTML formatter caches its first formatted revision per message.
-	// When a code language finishes loading asynchronously, the cache still holds
-	// the unhighlighted HTML. Recreating the formatter keeps the WASM session
-	// (and therefore the stable DOM nodes) while forcing a fresh highlight pass.
+	// Keep one formatter and one DOM renderer for the life of this component.
+	// The formatter's per-message caches (including the code plugin cache) must
+	// be reset when a code language finishes loading asynchronously, otherwise
+	// Words keeps serving the first, unhighlighted revision.
 	$effect(() => {
 		const el = root;
-		void refreshKey;
-		if (!el) return;
-		formatter?.dispose();
+		if (!el || formatter || renderer) return;
 		formatter = createHtmlRenderer(options);
-		renderer ??= createDomRenderer(el, options, formatter);
-		if (!connected) {
-			renderer.connect();
-			connected = true;
-		}
+		renderer = createDomRenderer(el, options, formatter);
+		renderer.connect();
+	});
+
+	$effect(() => {
+		const el = root;
+		if (!el || !formatter || !renderer) return;
 		renderer.update(source, streaming, streaming);
 	});
 
 	$effect(() =>
 		onHighlighterReady(() => {
-			refreshKey += 1;
+			// Reset the formatter's caches so the current source is re-parsed
+			// with the now-loaded languages, then re-apply it to the DOM.
+			formatter?.configure(options);
+			renderer?.update(source, streaming, streaming);
 		})
 	);
 
@@ -66,7 +67,6 @@
 		formatter?.dispose();
 		formatter = undefined;
 		renderer = undefined;
-		connected = false;
 	});
 
 	function onClick(event: MouseEvent) {
