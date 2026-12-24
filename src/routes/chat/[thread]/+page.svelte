@@ -514,9 +514,14 @@
 	// mount, or the flush between navigation and the slug effect loading the
 	// new thread's draft), so a switch never writes one thread's text into
 	// another thread's draft. Saving '' (e.g. after send) removes the key.
+	// Both reactive values are read before the guard on purpose: an early
+	// return before reading `inputValue` would leave this effect
+	// unsubscribed to it, so typing would never re-trigger the save.
 	$effect(() => {
-		if (!slug || draftSlug !== slug) return;
-		saveDraft(slug, inputValue);
+		const currentSlug = slug;
+		const value = inputValue;
+		if (!currentSlug || draftSlug !== currentSlug) return;
+		saveDraft(currentSlug, value);
 	});
 
 	$effect(() => {

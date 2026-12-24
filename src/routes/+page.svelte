@@ -39,10 +39,13 @@
 	let mounted: boolean = $state(false);
 
 	// Persist the home composer draft under the reserved new-thread id.
-	// Saving '' removes the key.
+	// Saving '' removes the key. `prompt` is read before the guard on purpose:
+	// an early return before reading it would leave this effect unsubscribed
+	// to `prompt`, so typing would never re-trigger the save.
 	$effect(() => {
+		const value = prompt;
 		if (!draftLoaded) return;
-		saveDraft(NEW_THREAD_DRAFT_ID, prompt);
+		saveDraft(NEW_THREAD_DRAFT_ID, value);
 	});
 
 	async function sendMessage() {
