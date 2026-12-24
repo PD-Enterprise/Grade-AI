@@ -1,5 +1,4 @@
 <script lang="ts">
-	import IconArrowUp from '~icons/ic/baseline-arrow-upward';
 	import IconPanelLeft from '~icons/lucide/panel-left';
 	import { onMount } from 'svelte';
 
@@ -24,8 +23,7 @@
 	import { generateTitle } from '$lib/utils/generateTempTitle';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { handleKeyDown } from './utils/sendMessageKeyboard';
-	import { grow } from './utils/growTextbox';
+	import ChatComposer from './components/ChatComposer.svelte';
 	import Onboarding from './components/onboarding.svelte';
 	import ModelSelector from './components/ModelSelector.svelte';
 	import { Blobatar } from '@blobatar/svelte';
@@ -96,59 +94,17 @@
 			<div
 				class={`relative z-10 transition-all delay-100 duration-700 ${mounted ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}
 			>
-				<div
-					class="flex flex-col gap-1 rounded-2xl border border-border bg-card/80 p-2.5 shadow-[0_10px_15px_rgb(0,0,0)] backdrop-blur-md transition-colors focus-within:border-primary/50"
-				>
-					<!-- svelte-ignore a11y_autofocus -->
-					<textarea
-						bind:value={prompt}
-						use:grow={{ value: prompt }}
-						onkeydown={(e) => handleKeyDown(e, sendMessage)}
-						placeholder="Ask anything..."
-						rows="1"
-						class="max-h-[200px] min-h-[24px] w-full resize-none overflow-y-auto border-none bg-transparent px-1 py-1 text-base leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:ring-0 focus:outline-none"
-						id="input-element"
-						autofocus
-					></textarea>
-					<div class="flex items-center justify-between">
-						<div class="flex items-center gap-1.5"></div>
-						<div class="flex items-center gap-1.5">
-							{#if !modelsLoading.value}
-								<div class="relative flex rounded-full bg-secondary p-0.5">
-									<div
-										class="absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-full bg-card-foreground/10 transition-all duration-300 ease-in-out"
-										style="left: {defaultMode.value === 'direct' ? '2px' : 'calc(50%)'}"
-									></div>
-									<button
-										class="relative z-10 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors duration-200"
-										class:text-foreground={defaultMode.value === 'direct'}
-										class:text-muted-foreground={defaultMode.value !== 'direct'}
-										onclick={() => {
-											defaultMode.value = 'direct';
-										}}>Direct</button
-									>
-									<button
-										class="relative z-10 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors duration-200"
-										class:text-foreground={defaultMode.value === 'socratic'}
-										class:text-muted-foreground={defaultMode.value !== 'socratic'}
-										onclick={() => {
-											defaultMode.value = 'socratic';
-										}}>Socratic</button
-									>
-								</div>
-							{/if}
-							<button
-								disabled={!prompt.trim()}
-								class="text-primary-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary transition-all hover:bg-primary/90 active:scale-95 disabled:cursor-not-allowed disabled:bg-primary/20 disabled:opacity-50"
-								onclick={sendMessage}
-								id="send-message-button"
-								aria-label="Send message"
-							>
-								<IconArrowUp class="h-4 w-4" />
-							</button>
-						</div>
-					</div>
-				</div>
+				<ChatComposer
+					bind:value={prompt}
+					mode={defaultMode.value}
+					onModeChange={(newMode) => {
+						defaultMode.value = newMode;
+					}}
+					onSend={sendMessage}
+					showModeToggle={!modelsLoading.value}
+					placeholder="Ask anything..."
+					autofocus
+				/>
 			</div>
 
 			<div
@@ -176,10 +132,3 @@
 {#if isAuthenticated.value && !userData.value.academicLevel}
 	<Onboarding />
 {/if}
-
-<style>
-	textarea {
-		-ms-overflow-style: none;
-		scrollbar-width: none;
-	}
-</style>

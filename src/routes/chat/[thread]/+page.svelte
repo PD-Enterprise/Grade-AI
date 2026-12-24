@@ -1,9 +1,7 @@
 <script lang="ts">
 	import IconPanelLeft from '~icons/lucide/panel-left';
 	import IconSparkles from '~icons/ic/baseline-auto-awesome';
-	import IconArrowUp from '~icons/ic/baseline-arrow-upward';
 	import IconArrowDown from '~icons/ic/baseline-arrow-downward';
-	import IconStop from '~icons/ic/baseline-stop';
 	import { page } from '$app/state';
 	import {
 		threads,
@@ -25,8 +23,7 @@
 		RESPONSE_TIMEOUT_MS
 	} from '$lib/threads';
 	import { onMount, untrack } from 'svelte';
-	import { handleKeyDown } from '../../utils/sendMessageKeyboard';
-	import { grow } from '../../utils/growTextbox';
+	import ChatComposer from '../../components/ChatComposer.svelte';
 	import Message from '../../components/message.svelte';
 	import ModelSelector from '../../components/ModelSelector.svelte';
 	import { scrollToBottom } from '$lib/utils/scrollToBottom';
@@ -84,6 +81,16 @@
 		if (!activeAbortController) return;
 		stoppedByUser = true;
 		activeAbortController.abort(new DOMException('Stopped by user', 'AbortError'));
+	}
+
+	function handleModeChange(newMode: 'direct' | 'socratic') {
+		if (!thread) return;
+		const currentThread = thread;
+		currentThread.mode = newMode;
+		threads.values = threads.values.map((t) =>
+			t.id === currentThread.id ? { ...t, mode: newMode } : t
+		);
+		saveThread(currentThread);
 	}
 
 	// Commit whatever streamed so far as the settled message. Shared by the
@@ -624,80 +631,18 @@
 	</div>
 
 	<!-- Input -->
-	<div class="input-field p-2">
+	<div class="p-2">
 		<div class="mx-auto flex max-w-4xl flex-col gap-1.5">
-			<div
-				class="flex flex-col gap-1 rounded-2xl border border-border bg-card/80 p-1.5 shadow-lg shadow-black/20 backdrop-blur-md transition-colors focus-within:border-primary/50"
-			>
-				<textarea
-					bind:value={inputValue}
-					use:grow={{ value: inputValue }}
-					onkeydown={(e) => handleKeyDown(e, sendMessage)}
-					placeholder="Continue the conversation..."
-					rows="1"
-					class="max-h-[200px] min-h-[24px] w-full resize-none overflow-hidden border-none bg-transparent px-1 py-1 text-base leading-relaxed text-foreground placeholder:text-muted-foreground/40 focus:ring-0 focus:outline-none"
-					id="input-element"
-				></textarea>
-				<div class="flex items-center justify-between">
-					<div class="flex items-center gap-1.5"></div>
-					<div class="flex items-center gap-1.5">
-						{#if thread}
-							<div class="relative flex rounded-full bg-secondary p-0.5">
-								<div
-									class="absolute top-0.5 bottom-0.5 w-[calc(50%-2px)] rounded-full bg-card-foreground/10 transition-all duration-300 ease-in-out"
-									style="left: {thread.mode === 'direct' ? '2px' : 'calc(50%)'}"
-								></div>
-								<button
-									class="relative z-10 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors duration-200"
-									class:text-foreground={thread.mode === 'direct'}
-									class:text-muted-foreground={thread.mode !== 'direct'}
-									onclick={() => {
-										if (thread) {
-											thread.mode = 'direct';
-											threads.values = threads.values.map((t) =>
-												t.id === thread.id ? { ...t, mode: 'direct' } : t
-											);
-											saveThread(thread);
-										}
-									}}>Direct</button
-								>
-								<button
-									class="relative z-10 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors duration-200"
-									class:text-foreground={thread.mode === 'socratic'}
-									class:text-muted-foreground={thread.mode !== 'socratic'}
-									onclick={() => {
-										if (thread) {
-											thread.mode = 'socratic';
-											threads.values = threads.values.map((t) =>
-												t.id === thread.id ? { ...t, mode: 'socratic' } : t
-											);
-											saveThread(thread);
-										}
-									}}>Socratic</button
-								>
-							</div>
-						{/if}
-						{#if streamingContent !== null}
-							<button
-								onclick={stopGeneration}
-								class="text-primary-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary transition-all hover:bg-primary/90 active:scale-95"
-								aria-label="Stop generating"
-							>
-								<IconStop class="h-4 w-4" />
-							</button>
-						{:else}
-							<button
-								onclick={sendMessage}
-								disabled={!inputValue.trim()}
-								class="text-primary-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary transition-all hover:bg-primary/90 active:scale-95 disabled:cursor-not-allowed disabled:bg-primary/20 disabled:opacity-50"
-								aria-label="Send message"
-							>
-								<IconArrowUp class="h-4 w-4" />
-							</button>
-						{/if}
-					</div>
-				</div>
-			</div>
+			<ChatComposer
+				bind:value={inputValue}
+				mode={thread?.mode}
+				onModeChange={handleModeChange}
+				onSend={sendMessage}
+				streaming={streamingContent !== null}
+				onStop={stopGeneration}
+				showModeToggle={!!thread}
+				placeholder="Continue the conversation..."
+			/>
 			<div class="text-center text-xs text-muted-foreground/60">
 				Press Enter to send, Shift + Enter for new line
 			</div>
@@ -706,12 +651,6 @@
 </div>
 
 <style>
-	.input-field {
-		textarea {
-			-ms-overflow-style: none;
-			scrollbar-width: none;
-		}
-	}
 	.animate-enter {
 		animation: enter 0.3s ease-out forwards;
 	}
