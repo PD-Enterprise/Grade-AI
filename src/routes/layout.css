@@ -148,7 +148,8 @@
 		text-decoration: underline;
 	}
 
-	.markdown-content :where(code) {
+	/* Block code is styled by @pierre/words; this only covers inline code. */
+	.markdown-content :where(:not(pre) > code) {
 		font-family: 'JetBrains Mono', monospace;
 		font-size: 0.875em;
 		padding: 0.15em 0.35em;
@@ -156,28 +157,12 @@
 		background: #1e1e1e;
 		border: 1px solid #2a2a2a;
 	}
-	.markdown-content :where(pre) {
-		margin-block: 0.75em;
-		border-radius: 0.5rem;
-		overflow: hidden;
-		border: 1px solid #2a2a2a;
-		position: relative;
-	}
-	.markdown-content :where(pre code) {
-		display: block;
-		padding: 1em;
-		overflow-x: auto;
-		font-size: 0.8em;
-		line-height: 1.5;
-		background: #0d0d0d;
-		border: none;
-		border-radius: 0;
-	}
 
 	.markdown-content :where(img) {
 		max-width: 100%;
 		border-radius: 0.5rem;
 		margin-block: 0.75em;
+		cursor: zoom-in;
 	}
 
 	.markdown-content :where(table) {

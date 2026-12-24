@@ -1,21 +1,11 @@
 <script lang="ts">
 	import type { ChatProvider, ChatRole } from '$lib/types';
-	import 'katex/dist/katex.min.css';
-	import 'highlight.js/styles/github-dark.css';
-	import SvelteMarkdown from '@humanspeak/svelte-markdown';
-	import { KatexRenderer, markedKatex } from '@humanspeak/svelte-markdown/extensions';
-	import hljs from 'highlight.js';
-	import { markedHighlight } from 'marked-highlight';
-	import KatexBlock from './KatexBlock.svelte';
-	import TableBlock from './TableBlock.svelte';
-	import CodeBlock from './CodeBlock.svelte';
-	import ImageBlock from './ImageBlock.svelte';
+	import MarkdownContent from './MarkdownContent.svelte';
 	import IconCircleAlert from '~icons/ic/baseline-error-outline';
 	import IconX from '~icons/ic/baseline-close';
 	import IconRotateCcw from '~icons/ic/baseline-replay';
 	import IconVolume2 from '~icons/ic/baseline-volume-up';
 	import IconSquare from '~icons/ic/baseline-stop';
-	import type { RendererComponent, Renderers } from '@humanspeak/svelte-markdown';
 
 	type SpeakStatus = 'idle' | 'loading' | 'playing';
 	interface props {
@@ -25,6 +15,7 @@
 		model?: string;
 		provider?: ChatProvider;
 		busy?: boolean;
+		streaming?: boolean;
 		onResend?: () => void;
 		activity?: string[];
 		error?: boolean;
@@ -32,11 +23,6 @@
 		onRetry?: () => void;
 		onDismiss?: () => void;
 	}
-	interface KatexRenderers extends Renderers {
-		inlineKatex: RendererComponent;
-		blockKatex: RendererComponent;
-	}
-
 	const {
 		index,
 		role,
@@ -44,6 +30,7 @@
 		model = undefined,
 		provider = undefined,
 		busy = false,
+		streaming = false,
 		onResend,
 		activity = [],
 		error = false,
@@ -60,25 +47,8 @@
 		return model;
 	}
 	const displayModel = $derived(formatModelName(model, provider));
-	const renderers: Partial<KatexRenderers> = {
-		inlineKatex: KatexRenderer,
-		blockKatex: KatexBlock,
-		table: TableBlock,
-		code: CodeBlock,
-		image: ImageBlock
-	};
-	const highlightExtension = markedHighlight({
-		langPrefix: 'hljs language-',
-		highlight(code: string, lang: string) {
-			if (lang && hljs.getLanguage(lang)) {
-				return hljs.highlight(code, { language: lang }).value;
-			}
-			return hljs.highlightAuto(code).value;
-		}
-	});
 	let smallScreen = $state(typeof window !== 'undefined' && window.innerWidth < 770);
 	let status = $state<SpeakStatus>('idle');
-	let currentContent = $state('');
 
 	function sanitizeForTTS(text: string): string {
 		return text
@@ -100,7 +70,6 @@
 	function stop() {
 		window.speechSynthesis?.cancel();
 		status = 'idle';
-		currentContent = '';
 	}
 	async function speak(text: string) {
 		if (!window.speechSynthesis) return;
@@ -109,7 +78,6 @@
 			return;
 		}
 		status = 'loading';
-		currentContent = text;
 		const voices = window.speechSynthesis.getVoices();
 		if (!voices.length) {
 			await new Promise<void>((resolve) => {
@@ -122,12 +90,10 @@
 		};
 		utterance.onend = () => {
 			status = 'idle';
-			currentContent = '';
 		};
 		utterance.onerror = (e) => {
 			if (e.error === 'canceled' || e.error === 'interrupted') return;
 			status = 'idle';
-			currentContent = '';
 		};
 		window.speechSynthesis.speak(utterance);
 	}
@@ -150,11 +116,7 @@
 			<div
 				class="wrap-break-words markdown-content rounded-2xl bg-primary/10 px-5 py-3 text-sm leading-relaxed text-foreground"
 			>
-				<SvelteMarkdown
-					source={content}
-					extensions={[markedKatex(), highlightExtension]}
-					{renderers}
-				/>
+				<MarkdownContent source={content} />
 			</div>
 		</div>
 	{:else}
@@ -200,11 +162,7 @@
 					<span class="animate-pulse text-sm text-muted-foreground/60">Thinking…</span>
 				{/if}
 			{:else}
-				<SvelteMarkdown
-					source={content}
-					extensions={[markedKatex(), highlightExtension]}
-					{renderers}
-				/>
+				<MarkdownContent source={content} {streaming} />
 				<div
 					class="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground/50 transition-opacity {!smallScreen
 						? 'opacity-0 group-hover:opacity-100'

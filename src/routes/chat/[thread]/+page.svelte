@@ -585,6 +585,7 @@
 							index={sortedMessages.length}
 							role="assistant"
 							content={streamingContent}
+							streaming
 							activity={streamActivities}
 							warning={streamWarnings}
 						/>
