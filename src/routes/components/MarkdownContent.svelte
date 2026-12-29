@@ -10,7 +10,11 @@
 		type HtmlOptions
 	} from '@pierre/words/html';
 	import '@pierre/words/styles.css';
-	import { diffsCodePlugin, onHighlighterReady } from '$lib/utils/pierreMarkdown';
+	import {
+		diffsCodePlugin,
+		normalizeMathDelimiters,
+		onHighlighterReady
+	} from '$lib/utils/pierreMarkdown';
 	import IconX from '~icons/ic/baseline-close';
 
 	interface Props {
@@ -60,7 +64,7 @@
 	$effect(() => {
 		const el = root;
 		if (!el || !formatter || !renderer) return;
-		renderer.update(source, streaming, streaming);
+		renderer.update(normalizeMathDelimiters(source), streaming, streaming);
 	});
 
 	$effect(() =>
@@ -68,7 +72,7 @@
 			// Reset the formatter's caches so the current source is re-parsed
 			// with the now-loaded languages, then re-apply it to the DOM.
 			formatter?.configure(options);
-			renderer?.update(source, streaming, streaming);
+			renderer?.update(normalizeMathDelimiters(source), streaming, streaming);
 		})
 	);
 

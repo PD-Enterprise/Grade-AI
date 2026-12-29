@@ -74,6 +74,68 @@ void getSharedHighlighter({
 	.catch(() => {});
 
 /**
+ * Words only parses `$...$` / `$$...$$` math, but models (notably the default
+ * Cloudflare Llama) often emit `\(...\)` / `\[...\]` — the delimiters the old
+ * marked-katex stack accepted. Left alone, Words renders those as literal
+ * `(...)` / `[ \frac{...} ]` text. Rewrite them to dollar delimiters before
+ * rendering so existing threads and future replies both display as math.
+ * Fenced code blocks and inline code spans are left untouched.
+ */
+function convertMathDelimiters(text: string): string {
+	let out = text
+		// \[...\] display math (may span lines; Words rejects blank lines inside
+		// a $$ block, and TeX ignores the extra whitespace anyway)
+		.replace(/\\\[([\s\S]*?)\\\]/g, (_match, body: string) =>
+			`$$${body.trim().replace(/\n\s*\n/g, '\n')}$$`
+		)
+		// \(...\) inline math (single paragraph only)
+		.replace(/\\\(([\s\S]*?)\\\)/g, (match, body: string) =>
+			/\n\s*\n/.test(body) ? match : `$${body.trim()}$`
+		);
+	// Unclosed \[ while streaming: open a $$ block so the partial formula
+	// renders as it arrives instead of literal text.
+	const openDisplay = out.indexOf('\\[');
+	if (openDisplay !== -1) {
+		out = `${out.slice(0, openDisplay)}$$${out.slice(openDisplay + 2)}`;
+	}
+	// Words rejects `$ ... $` (space just inside a single-$ delimiter).
+	// Trim the edge whitespace of such pairs; the (?!\d) guard keeps currency
+	// pairs like "$5 and $10" as text, matching Words' own rule.
+	out = out.replace(
+		/(?<!\\)(?<!\$)\$(?!\$)([^$\n]+?)(?<!\$)\$(?!\$)(?!\d)/g,
+		(match, body: string) => {
+			const trimmed = body.trim();
+			return trimmed && trimmed !== body ? `$${trimmed}$` : match;
+		}
+	);
+	return out;
+}
+
+export function normalizeMathDelimiters(source: string): string {
+	if (!source.includes('\\(') && !source.includes('\\[') && !source.includes('$')) {
+		return source;
+	}
+	const fenceRe = /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)/g;
+	let out = '';
+	let lastIndex = 0;
+	for (const fence of source.matchAll(fenceRe)) {
+		const text = source.slice(lastIndex, fence.index);
+		out += text
+			.split(/(`[^`\n]*`)/g)
+			.map((part, i) => (i % 2 === 1 ? part : convertMathDelimiters(part)))
+			.join('');
+		out += fence[0];
+		lastIndex = fence.index + fence[0].length;
+	}
+	const tail = source.slice(lastIndex);
+	out += tail
+		.split(/(`[^`\n]*`)/g)
+		.map((part, i) => (i % 2 === 1 ? part : convertMathDelimiters(part)))
+		.join('');
+	return out;
+}
+
+/**
  * Words code plugin backed by the `@pierre/diffs` shared highlighter.
  * Returns escaped HTML for the inside of `<code>`, or null for plain text
  * while a language is still loading (or when it cannot be loaded).
